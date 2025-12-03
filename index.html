@@ -1,0 +1,702 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="default">
+    <meta name="apple-mobile-web-app-title" content="My予算">
+    <title>Daily Budget Manager</title>
+    <style>
+        :root {
+            --primary: #20c997; /* 落ち着いたグリーン */
+            --primary-dark: #17a078;
+            --danger: #ff6b6b;
+            --bg-color: #f2f2f7;
+            --card-bg: #ffffff;
+            --text-main: #1c1c1e;
+            --text-sub: #8e8e93;
+            --border: #e5e5ea;
+            --safe-top: env(safe-area-inset-top);
+            --safe-bottom: env(safe-area-inset-bottom);
+        }
+
+        * {
+            box-sizing: border-box;
+            -webkit-tap-highlight-color: transparent;
+            font-family: -apple-system, BlinkMacSystemFont, "Helvetica Neue", "Hiragino Sans", "Hiragino Kaku Gothic ProN", Arial, sans-serif;
+        }
+
+        body {
+            margin: 0;
+            padding: 0;
+            background-color: var(--bg-color);
+            color: var(--text-main);
+            height: 100vh;
+            display: flex;
+            flex-direction: column;
+            overflow: hidden; /* スクロールは内部コンテナで行う */
+        }
+
+        /* ヘッダーエリア */
+        header {
+            padding-top: calc(var(--safe-top) + 16px);
+            padding-bottom: 20px;
+            padding-left: 20px;
+            padding-right: 20px;
+            background: var(--card-bg);
+            border-bottom-left-radius: 24px;
+            border-bottom-right-radius: 24px;
+            box-shadow: 0 4px 12px rgba(0,0,0,0.05);
+            z-index: 10;
+        }
+
+        .date-display {
+            font-size: 14px;
+            color: var(--text-sub);
+            font-weight: 600;
+            margin-bottom: 4px;
+        }
+
+        .budget-card {
+            display: flex;
+            justify-content: space-between;
+            align-items: flex-end;
+        }
+
+        .budget-info h1 {
+            margin: 0;
+            font-size: 32px;
+            font-weight: 800;
+            letter-spacing: -0.5px;
+        }
+
+        .budget-label {
+            font-size: 12px;
+            color: var(--text-sub);
+            display: block;
+        }
+
+        .status-badge {
+            font-size: 13px;
+            padding: 4px 12px;
+            border-radius: 20px;
+            background: #f0f0f0;
+            font-weight: 600;
+        }
+
+        .status-positive { color: var(--primary); background: rgba(32, 201, 151, 0.1); }
+        .status-negative { color: var(--danger); background: rgba(255, 107, 107, 0.1); }
+
+        /* メインスクロールエリア */
+        main {
+            flex: 1;
+            overflow-y: auto;
+            padding: 20px;
+            padding-bottom: calc(var(--safe-bottom) + 80px); /* フッター分空ける */
+            -webkit-overflow-scrolling: touch;
+        }
+
+        /* 入力カード */
+        .card {
+            background: var(--card-bg);
+            border-radius: 20px;
+            padding: 24px;
+            margin-bottom: 20px;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.03);
+        }
+
+        .input-group {
+            margin-bottom: 16px;
+        }
+
+        .input-group label {
+            display: block;
+            font-size: 14px;
+            font-weight: 600;
+            margin-bottom: 8px;
+            color: var(--text-sub);
+        }
+
+        input[type="number"] {
+            width: 100%;
+            font-size: 28px;
+            padding: 12px;
+            border: none;
+            border-bottom: 2px solid var(--border);
+            border-radius: 0;
+            outline: none;
+            background: transparent;
+            font-weight: bold;
+            text-align: center;
+        }
+
+        input[type="number"]:focus {
+            border-color: var(--primary);
+        }
+
+        .btn-primary {
+            width: 100%;
+            background-color: var(--primary);
+            color: white;
+            font-size: 18px;
+            font-weight: bold;
+            padding: 16px;
+            border: none;
+            border-radius: 16px;
+            cursor: pointer;
+            transition: transform 0.1s;
+        }
+
+        .btn-primary:active {
+            transform: scale(0.98);
+            background-color: var(--primary-dark);
+        }
+
+        /* 統計情報 */
+        .stats-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 16px;
+            margin-bottom: 24px;
+        }
+
+        .stat-item {
+            background: var(--card-bg);
+            padding: 16px;
+            border-radius: 16px;
+            text-align: center;
+        }
+
+        .stat-label {
+            font-size: 12px;
+            color: var(--text-sub);
+        }
+
+        .stat-value {
+            font-size: 18px;
+            font-weight: 700;
+            margin-top: 4px;
+        }
+
+        /* グラフ */
+        .graph-container {
+            height: 150px;
+            display: flex;
+            align-items: flex-end;
+            justify-content: space-between;
+            padding-top: 20px;
+        }
+
+        .bar-group {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            width: 100%;
+        }
+
+        .bar {
+            width: 8px;
+            background: #e5e5ea;
+            border-radius: 4px;
+            transition: height 0.5s ease;
+        }
+
+        .bar.today {
+            background: var(--primary);
+        }
+
+        .bar-label {
+            font-size: 10px;
+            color: var(--text-sub);
+            margin-top: 6px;
+        }
+
+        /* カレンダーセクション */
+        .calendar-section {
+            margin-top: 30px;
+        }
+        .section-title {
+            font-size: 18px;
+            font-weight: 700;
+            margin-bottom: 16px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .calendar-grid {
+            display: grid;
+            grid-template-columns: repeat(7, 1fr);
+            gap: 8px;
+            margin-bottom: 20px;
+        }
+
+        .cal-day-header {
+            text-align: center;
+            font-size: 11px;
+            color: var(--text-sub);
+            font-weight: 600;
+        }
+
+        .cal-day {
+            aspect-ratio: 1;
+            background: var(--card-bg);
+            border-radius: 10px;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            font-size: 14px;
+            font-weight: 600;
+            position: relative;
+            cursor: pointer;
+            box-shadow: 0 1px 2px rgba(0,0,0,0.05);
+        }
+        
+        .cal-day.today {
+            border: 2px solid var(--primary);
+            color: var(--primary);
+        }
+
+        .cal-day.has-custom-budget::after {
+            content: '';
+            position: absolute;
+            bottom: 4px;
+            width: 4px;
+            height: 4px;
+            background: var(--primary);
+            border-radius: 50%;
+        }
+
+        .cal-budget-val {
+            font-size: 8px;
+            color: var(--text-sub);
+            font-weight: normal;
+            margin-top: 2px;
+        }
+
+        /* リセットボタン */
+        .btn-reset {
+            background: transparent;
+            border: 1px solid var(--danger);
+            color: var(--danger);
+            width: 100%;
+            padding: 12px;
+            border-radius: 12px;
+            font-size: 14px;
+            font-weight: 600;
+            margin-top: 40px;
+        }
+
+        /* モーダル */
+        .modal-overlay {
+            position: fixed;
+            top: 0; left: 0; right: 0; bottom: 0;
+            background: rgba(0,0,0,0.5);
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            z-index: 100;
+            opacity: 0;
+            pointer-events: none;
+            transition: opacity 0.2s;
+        }
+
+        .modal-overlay.active {
+            opacity: 1;
+            pointer-events: auto;
+        }
+
+        .modal {
+            background: var(--card-bg);
+            width: 85%;
+            max-width: 320px;
+            padding: 24px;
+            border-radius: 24px;
+            text-align: center;
+            transform: scale(0.9);
+            transition: transform 0.2s;
+        }
+
+        .modal-overlay.active .modal {
+            transform: scale(1);
+        }
+
+        .modal h3 {
+            margin: 0 0 16px 0;
+            font-size: 18px;
+        }
+
+        .modal-btns {
+            display: flex;
+            gap: 12px;
+            margin-top: 20px;
+        }
+
+        .modal-btn {
+            flex: 1;
+            padding: 12px;
+            border-radius: 12px;
+            border: none;
+            font-weight: 600;
+            font-size: 14px;
+        }
+
+        .btn-cancel { background: #f2f2f7; color: var(--text-main); }
+        .btn-save { background: var(--primary); color: white; }
+
+    </style>
+</head>
+<body>
+
+    <header>
+        <div class="date-display" id="headerDate">--月 --日</div>
+        <div class="budget-card">
+            <div class="budget-info">
+                <span class="budget-label">現在の残高 (今日)</span>
+                <h1 id="currentBalance">¥0</h1>
+            </div>
+            <div class="status-badge" id="statusBadge">標準</div>
+        </div>
+    </header>
+
+    <main>
+        <!-- 入力エリア -->
+        <div class="card">
+            <div class="input-group">
+                <label for="spendingInput">今日使った金額</label>
+                <input type="number" id="spendingInput" placeholder="0" inputmode="decimal">
+            </div>
+            <button class="btn-primary" onclick="saveTodaySpending()">決定</button>
+        </div>
+
+        <!-- 統計情報 -->
+        <div class="stats-grid">
+            <div class="stat-item">
+                <div class="stat-label">昨日の使用</div>
+                <div class="stat-value" id="yesterdaySpent">¥0</div>
+            </div>
+            <div class="stat-item">
+                <div class="stat-label">明日の予算(予測)</div>
+                <div class="stat-value" id="tomorrowBudget">¥0</div>
+            </div>
+        </div>
+
+        <!-- 過去7日間のグラフ -->
+        <div class="card">
+            <div class="stat-label">過去7日間の使用額</div>
+            <div class="graph-container" id="historyGraph">
+                <!-- JSで描画 -->
+            </div>
+        </div>
+
+        <!-- カレンダーエリア -->
+        <div class="calendar-section">
+            <div class="section-title">
+                予算設定カレンダー
+                <span style="font-size:12px; font-weight:normal; color:#8e8e93;">日付タップで編集</span>
+            </div>
+            <div class="calendar-grid" id="calendarHeader">
+                <div class="cal-day-header">日</div>
+                <div class="cal-day-header">月</div>
+                <div class="cal-day-header">火</div>
+                <div class="cal-day-header">水</div>
+                <div class="cal-day-header">木</div>
+                <div class="cal-day-header">金</div>
+                <div class="cal-day-header">土</div>
+            </div>
+            <div class="calendar-grid" id="calendarGrid">
+                <!-- JSで描画 -->
+            </div>
+        </div>
+
+        <button class="btn-reset" onclick="resetMonth()">データをリセット（月初）</button>
+        <div style="height: 40px;"></div>
+    </main>
+
+    <!-- 予算設定用モーダル -->
+    <div class="modal-overlay" id="budgetModal">
+        <div class="modal">
+            <h3 id="modalTitle">--日の予算設定</h3>
+            <p style="font-size:13px; color:#8e8e93; margin-bottom:12px;">未入力はデフォルト(¥3000)</p>
+            <input type="number" id="modalBudgetInput" placeholder="3000" inputmode="decimal">
+            <div class="modal-btns">
+                <button class="modal-btn btn-cancel" onclick="closeModal()">キャンセル</button>
+                <button class="modal-btn btn-save" onclick="saveBudgetFromModal()">保存</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        /**
+         * アプリのロジック
+         * 1. 毎日の「基礎予算」はカレンダー設定またはデフォルト値
+         * 2. 今日の「有効予算」＝ 今日の基礎予算 + (昨日の残高 - 昨日の使用額)
+         * ※これを月初(1日)から累積計算して現在値を算出する
+         */
+
+        const STORAGE_KEY = 'money_app_v2';
+        const DEFAULT_BUDGET = 3000;
+
+        // グローバルステート
+        let appData = {
+            budgets: {}, // "YYYY-MM-DD": number (特定の日の予算設定)
+            spending: {}, // "YYYY-MM-DD": number (その日の使用額)
+            lastUpdate: null
+        };
+
+        let selectedDateForModal = null;
+
+        // 初期化
+        window.addEventListener('DOMContentLoaded', () => {
+            loadData();
+            initApp();
+        });
+
+        function loadData() {
+            const data = localStorage.getItem(STORAGE_KEY);
+            if (data) {
+                appData = JSON.parse(data);
+            }
+        }
+
+        function saveData() {
+            localStorage.setItem(STORAGE_KEY, JSON.stringify(appData));
+            initApp(); // 画面再描画
+        }
+
+        // 日付操作用ヘルパー
+        const today = new Date();
+        const formatDate = (date) => {
+            const d = new Date(date);
+            return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+        };
+
+        // メイン処理：データの計算と表示
+        function initApp() {
+            const todayStr = formatDate(today);
+            
+            // 1. ヘッダー日付
+            const days = ['日','月','火','水','木','金','土'];
+            document.getElementById('headerDate').textContent = 
+                `${today.getMonth()+1}月${today.getDate()}日 (${days[today.getDay()]})`;
+
+            // 2. 月初からの累積計算（繰り越し計算の核）
+            const firstDay = new Date(today.getFullYear(), today.getMonth(), 1);
+            
+            let currentCarryOver = 0; // 繰り越し累積額
+            let yesterdaySpentVal = 0;
+
+            // 1日から昨日までのループ
+            for (let d = 1; d < today.getDate(); d++) {
+                const tempDate = new Date(today.getFullYear(), today.getMonth(), d);
+                const dStr = formatDate(tempDate);
+                
+                // その日の設定予算
+                const dailyBaseBudget = (appData.budgets[dStr] !== undefined) ? appData.budgets[dStr] : DEFAULT_BUDGET;
+                
+                // その日の使用額
+                // 【変更点】データ未入力(undefined)の場合は、予算と同額を使ったとみなして繰越を0にする
+                // これにより、リセット直後や途中開始時に「莫大な繰越金」が発生するのを防ぐ
+                let spent = dailyBaseBudget; // デフォルトは予算と同額（プラマイゼロ）
+                
+                if (appData.spending[dStr] !== undefined) {
+                    spent = appData.spending[dStr];
+                }
+
+                if (d === today.getDate() - 1) {
+                    yesterdaySpentVal = (appData.spending[dStr] !== undefined) ? appData.spending[dStr] : 0;
+                }
+
+                // その日の残高 = (基礎予算 + 前日からの繰越) - 使用額
+                const balance = (dailyBaseBudget + currentCarryOver) - spent;
+                
+                // 翌日への繰り越し
+                currentCarryOver = balance;
+            }
+
+            // 3. 今日の状態計算
+            const todayBaseBudget = (appData.budgets[todayStr] !== undefined) ? appData.budgets[todayStr] : DEFAULT_BUDGET;
+            const todayAvailable = todayBaseBudget + currentCarryOver; // 今日の有効予算（繰越込み）
+            const todaySpent = appData.spending[todayStr] || 0;
+            const currentBalance = todayAvailable - todaySpent;
+
+            // UI反映: 今日の残高
+            const balEl = document.getElementById('currentBalance');
+            balEl.textContent = `¥${currentBalance.toLocaleString()}`;
+            balEl.style.color = currentBalance >= 0 ? 'var(--text-main)' : 'var(--danger)';
+
+            // ステータスバッジ
+            const badge = document.getElementById('statusBadge');
+            if (currentBalance >= todayBaseBudget) {
+                badge.textContent = "余裕あり";
+                badge.className = "status-badge status-positive";
+            } else if (currentBalance >= 0) {
+                badge.textContent = "標準";
+                badge.className = "status-badge";
+            } else {
+                badge.textContent = "予算超過";
+                badge.className = "status-badge status-negative";
+            }
+
+            // 入力欄に現在の入力値を入れる
+            document.getElementById('spendingInput').value = todaySpent > 0 ? todaySpent : '';
+
+            // 4. 下部情報
+            document.getElementById('yesterdaySpent').textContent = `¥${yesterdaySpentVal.toLocaleString()}`;
+
+            // 明日の予測
+            const tomorrow = new Date(today);
+            tomorrow.setDate(today.getDate() + 1);
+            const tmrStr = formatDate(tomorrow);
+            const tmrBase = (appData.budgets[tmrStr] !== undefined) ? appData.budgets[tmrStr] : DEFAULT_BUDGET;
+            const tmrPred = tmrBase + currentBalance;
+            
+            const tmrEl = document.getElementById('tomorrowBudget');
+            tmrEl.textContent = `¥${tmrPred.toLocaleString()}`;
+            tmrEl.style.color = tmrPred >= 0 ? 'var(--text-main)' : 'var(--danger)';
+
+            // 5. カレンダー描画
+            renderCalendar();
+
+            // 6. グラフ描画
+            renderGraph();
+        }
+
+        // 今日の支出保存
+        function saveTodaySpending() {
+            const val = document.getElementById('spendingInput').value;
+            const amount = val === '' ? 0 : parseInt(val);
+            const todayStr = formatDate(today);
+            
+            appData.spending[todayStr] = amount;
+            saveData();
+            
+            document.getElementById('spendingInput').blur();
+            alert('保存しました');
+        }
+
+        // グラフ描画 (過去7日間)
+        function renderGraph() {
+            const container = document.getElementById('historyGraph');
+            container.innerHTML = '';
+            
+            for (let i = 6; i >= 0; i--) {
+                const d = new Date();
+                d.setDate(today.getDate() - i);
+                const dStr = formatDate(d);
+                const spent = appData.spending[dStr] || 0;
+                
+                const max = 10000;
+                let height = (spent / max) * 100;
+                if (height > 100) height = 100;
+                if (spent > 0 && height < 5) height = 5;
+
+                const isToday = i === 0;
+
+                const group = document.createElement('div');
+                group.className = 'bar-group';
+                group.innerHTML = `
+                    <div class="bar ${isToday ? 'today' : ''}" style="height: ${height}%"></div>
+                    <div class="bar-label">${d.getDate()}日</div>
+                `;
+                container.appendChild(group);
+            }
+        }
+
+        // カレンダー描画
+        function renderCalendar() {
+            const grid = document.getElementById('calendarGrid');
+            grid.innerHTML = '';
+
+            const year = today.getFullYear();
+            const month = today.getMonth();
+
+            const firstDayObj = new Date(year, month, 1);
+            const lastDayObj = new Date(year, month + 1, 0);
+            
+            for (let i = 0; i < firstDayObj.getDay(); i++) {
+                const emptyCell = document.createElement('div');
+                grid.appendChild(emptyCell);
+            }
+
+            for (let d = 1; d <= lastDayObj.getDate(); d++) {
+                const cellDate = new Date(year, month, d);
+                const dStr = formatDate(cellDate);
+                const isToday = (d === today.getDate());
+                
+                const cell = document.createElement('div');
+                cell.className = `cal-day ${isToday ? 'today' : ''}`;
+                
+                const setBudget = appData.budgets[dStr];
+                if (setBudget !== undefined) {
+                    cell.classList.add('has-custom-budget');
+                }
+                
+                cell.innerHTML = `
+                    <span>${d}</span>
+                    <span class="cal-budget-val">
+                        ${setBudget !== undefined ? (setBudget/1000).toFixed(1)+'k' : ''}
+                    </span>
+                `;
+
+                cell.onclick = () => openBudgetModal(dStr, d);
+
+                grid.appendChild(cell);
+            }
+        }
+
+        // モーダル操作
+        const modal = document.getElementById('budgetModal');
+        const modalInput = document.getElementById('modalBudgetInput');
+
+        function openBudgetModal(dateStr, dayNum) {
+            selectedDateForModal = dateStr;
+            document.getElementById('modalTitle').textContent = `${today.getMonth()+1}月${dayNum}日の予算`;
+            
+            const currentSet = appData.budgets[dateStr];
+            modalInput.value = currentSet !== undefined ? currentSet : '';
+            
+            modal.classList.add('active');
+            modalInput.focus();
+        }
+
+        function closeModal() {
+            modal.classList.remove('active');
+            modalInput.blur();
+        }
+
+        function saveBudgetFromModal() {
+            const val = modalInput.value;
+            if (val === '') {
+                delete appData.budgets[selectedDateForModal];
+            } else {
+                appData.budgets[selectedDateForModal] = parseInt(val);
+            }
+            saveData();
+            closeModal();
+        }
+
+        // リセット機能（修正版）
+        function resetMonth() {
+            if(window.confirm("【注意】\n今月のデータを全て削除してリセットしますか？\n入力内容はすべて消去されます。")) {
+                // データを空にする
+                appData = {
+                    budgets: {},
+                    spending: {},
+                    lastUpdate: new Date().toISOString()
+                };
+                
+                // 保存
+                localStorage.setItem(STORAGE_KEY, JSON.stringify(appData));
+                
+                // 確実に画面をリフレッシュするためにリロード
+                alert("リセットしました。画面を更新します。");
+                location.reload();
+            }
+        }
+
+    </script>
+</body>
+</html>
